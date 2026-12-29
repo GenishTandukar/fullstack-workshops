@@ -1,11 +1,14 @@
 <?php
 require 'session_config.php';
 require 'connect.php';
+require 'blade.php';
 $error = '';
+$username = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  $username = trim($_POST['username'] ?? '');
   // find the user
   $stmt = $pdo->prepare('SELECT * FROM users WHERE username = ?');
-  $stmt->execute([trim($_POST['username'] ?? '')]);
+  $stmt->execute([$username]);
   $user = $stmt->fetch();
   // correct password? then log in
   if ($user && password_verify($_POST['password'] ?? '', $user['password'])) {
@@ -17,25 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
   $error = 'Incorrect username or password.';
 }
-?>
-<?php
-// Same header and footer as add.php
-$pageTitle = 'Login | ZeNX-Learning';
-require __DIR__ . '/header.php';
-?>
-
-  <div class="form-page">
-    <section>
-      <h2>Login</h2>
-      <?php if ($error): ?>
-        <p class="error"><?= htmlspecialchars($error) ?></p>
-      <?php endif; ?>
-      <form method="post">
-        <input type="text" name="username" placeholder="Username">
-        <input type="password" name="password" placeholder="Password">
-        <button type="submit">Login</button>
-      </form>
-    </section>
-  </div>
-
-<?php require __DIR__ . '/footer.php'; ?>
+echo $blade->run('login', [
+  'error'         => $error,
+  'typedUsername' => $username,
+]);

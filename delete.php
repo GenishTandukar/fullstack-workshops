@@ -1,6 +1,7 @@
 <?php
 require 'auth_check.php';
 require __DIR__ . '/connect.php';
+require 'blade.php';
 
 $id = filter_var($_GET['id'] ?? '', FILTER_VALIDATE_INT);
 if ($id === false || $id < 1) {
@@ -37,23 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$pageTitle = 'Delete Course | ZeNX-Learning';
-require __DIR__ . '/header.php';
-?>
-
-  <div class="form-page">
-    <section>
-      <h2>Delete Course</h2>
-      <?php if ($error): ?>
-      <p class="error"><?= htmlspecialchars($error) ?></p>
-      <?php endif; ?>
-      <p>Are you sure you want to delete
-        <strong><?= htmlspecialchars($record['Title']) ?></strong>?</p>
-      <form method="post">
-        <button type="submit" class="danger-btn">Yes, delete</button>
-        <a class="cancel-link" href="index.php">Cancel</a>
-      </form>
-    </section>
-  </div>
-
-<?php require __DIR__ . '/footer.php'; ?>
+echo $blade->run('delete', [
+  'error' => $error,
+  'title' => $record['Title'],
+]);

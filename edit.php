@@ -1,13 +1,16 @@
 <?php
 require 'auth_check.php';
 require __DIR__ . '/connect.php';
+require 'blade.php';
 
+// Which course? The number comes from the address: edit.php?id=3
 $id = filter_var($_GET['id'] ?? '', FILTER_VALIDATE_INT);
 if ($id === false || $id < 1) {
     header('Location: index.php');
     exit;
 }
 
+// Load the saved course
 $stmt = $pdo->prepare(
     'SELECT CourseID, Title, Description, LengthWeeks, LevelID, CourseImage
      FROM course WHERE CourseID = :id'
@@ -18,10 +21,10 @@ if (!$record) {
     exit('Record not found.');
 }
 
+// The levels for the drop-down list
 $levels = $pdo->query('SELECT LevelID, LevelName FROM level ORDER BY LevelID')->fetchAll();
-$validLevelIds = array_map('intval', array_column($levels, 'LevelID'));
 
-// Start with the saved values
+// Start with the saved values, so the form opens already filled in
 $errors = [];
 $title = $record['Title'];
 $description = $record['Description'];
@@ -30,31 +33,32 @@ $levelId = $record['LevelID'];
 $currentImage = $record['CourseImage'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+    // 1. Get what the user typed
     $title = trim($_POST['title'] ?? '');
     $description = trim($_POST['description'] ?? '');
     $length = trim($_POST['length'] ?? '');
     $levelId = trim($_POST['level'] ?? '');
 
+    // 2. Check the text fields
     if ($title === '' || mb_strlen($title) > 100) {
         $errors[] = 'Title is required and must be 100 characters or fewer.';
     }
     if ($description === '' || mb_strlen($description) > 255) {
         $errors[] = 'Description is required and must be 255 characters or fewer.';
     }
-
-    $lengthValue = filter_var($length, FILTER_VALIDATE_INT, [
-        'options' => ['min_range' => 1, 'max_range' => 52],
-    ]);
-    if ($lengthValue === false) {
+    // ctype_digit: are all the characters digits?
+    if (!ctype_digit($length) || $length < 1 || $length > 52) {
         $errors[] = 'Length must be a whole number of weeks from 1 to 52.';
     }
-
-    $levelValue = filter_var($levelId, FILTER_VALIDATE_INT);
-    if ($levelValue === false || !in_array($levelValue, $validLevelIds, true)) {
+    // Does this level exist in the level table?
+    $stmt = $pdo->prepare('SELECT LevelID FROM level WHERE LevelID = ?');
+    $stmt->execute([$levelId]);
+    if (!$stmt->fetch()) {
         $errors[] = 'Choose a level from the list.';
     }
 
-    // ---- Part 2: secure image upload ----
+    // 3. Check the image (from your Part 2 workshop). The image is optional.
     $maxSize = 2 * 1024 * 1024; // 2 MB
     $allowed = [
         'image/jpeg' => 'jpg',
@@ -90,6 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    // 4. If there are no errors, save the changes
     if (!$errors) {
         try {
             $stmt = $pdo->prepare(
@@ -102,8 +107,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute([
                 'title' => $title,
                 'description' => $description,
-                'length' => $lengthValue,
-                'level' => $levelValue,
+                'length' => $length,
+                'level' => $levelId,
                 'image' => $imageFile, // NULL keeps the current image
                 'id' => $id,
             ]);
@@ -128,16 +133,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$pageTitle = 'Edit Course | ZeNX-Learning';
-$buttonText = 'Save changes';
-require __DIR__ . '/header.php';
-?>
-
-  <div class="form-page">
-    <section>
-      <h2>Edit Course</h2>
-      <?php require __DIR__ . '/course-form.php'; ?>
-    </section>
-  </div>
-
-<?php require __DIR__ . '/footer.php'; ?>
+echo $blade->run('edit', [
+  'errors'       => $errors,
+  'title'        => $title,
+  'description'  => $description,
+  'length'       => $length,
+  'levelId'      => $levelId,
+  'levels'       => $levels,
+  'currentImage' => $currentImage,
+]);

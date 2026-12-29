@@ -676,3 +676,10 @@ form input[type="file"] {
 .form-page form input[type="password"] {
   margin-bottom: 12px;
 }
+
+
+/*  Week 6: friendly empty message inside a grid  */
+.empty-message {
+  grid-column: 1 / -1;
+  margin: 0;
+}
